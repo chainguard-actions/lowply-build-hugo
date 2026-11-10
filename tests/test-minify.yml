@@ -1,0 +1,36 @@
+name: Test Hugo build with --minify
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Clean previous output
+        run: rm -rf tests/fixtures/site/out-minify out-minify
+      - id: action
+        uses: .
+        with:
+          args: --source tests/fixtures/site --destination out-minify --minify
+      - name: Assert minified site was generated
+        run: |
+          OUT=""
+          for d in tests/fixtures/site/out-minify out-minify; do
+            if [ -f "$d/index.html" ]; then OUT="$d"; break; fi
+          done
+          if [ -z "$OUT" ]; then
+            echo "FAIL: index.html not generated"
+            exit 1
+          fi
+          cat "$OUT/index.html"
+          if ! grep -q "HOME-MARKER ActTestSite" "$OUT/index.html"; then
+            echo "FAIL: marker missing"
+            exit 1
+          fi
+          LINES=$(wc -l < "$OUT/index.html")
+          echo "line count: $LINES"
+          if [ "$LINES" -gt 2 ]; then
+            echo "FAIL: output does not look minified ($LINES lines)"
+            exit 1
+          fi
+          echo "PASS"

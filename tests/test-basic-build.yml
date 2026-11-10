@@ -1,0 +1,47 @@
+name: Test basic Hugo build of a fixture site
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Clean previous output
+        run: rm -rf tests/fixtures/site/out-basic out-basic
+      - id: action
+        uses: .
+        with:
+          args: --source tests/fixtures/site --destination out-basic
+      - name: Assert site was generated
+        run: |
+          OUT=""
+          for d in tests/fixtures/site/out-basic out-basic; do
+            if [ -f "$d/index.html" ]; then OUT="$d"; break; fi
+          done
+          if [ -z "$OUT" ]; then
+            echo "FAIL: index.html not generated"
+            find . -name index.html -not -path './.git/*' | head -50
+            exit 1
+          fi
+          echo "output dir: $OUT"
+          cat "$OUT/index.html"
+          if ! grep -q "HOME-MARKER ActTestSite" "$OUT/index.html"; then
+            echo "FAIL: home page missing marker/title"
+            exit 1
+          fi
+          if ! grep -q "Hello Act" "$OUT/index.html"; then
+            echo "FAIL: home page does not list the post"
+            exit 1
+          fi
+          PAGE="$OUT/posts/hello/index.html"
+          if [ ! -f "$PAGE" ]; then
+            echo "FAIL: post page $PAGE not generated"
+            find "$OUT" -type f
+            exit 1
+          fi
+          cat "$PAGE"
+          if ! grep -q "PAGE-MARKER Hello Act" "$PAGE" || ! grep -q "CONTENT-MARKER" "$PAGE"; then
+            echo "FAIL: post page content incorrect"
+            exit 1
+          fi
+          echo "PASS"
